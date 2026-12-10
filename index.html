@@ -134,19 +134,99 @@ body.disp{background:linear-gradient(135deg,#0b1226,#1d2a5c,#3a0f2e,#0b1226);bac
 </head>
 <body>
 <header><div><h1>MPL Season 2 · Player Auction</h1><small>B.M.S. College of Engineering · Dept. of Management Studies</small></div>
+<div class="row"><button class="btn o" style="color:#fff;border-color:#fff" id="undo" onclick="undo()" title="Undo (Ctrl+Z)" disabled>↶ Undo</button><button class="btn o" style="color:#fff;border-color:#fff" id="redo" onclick="redo()" title="Redo (Ctrl+Y)" disabled>↷ Redo</button><button class="btn o" style="color:#fff;border-color:#fff" id="th">Light/Dark</button><button class="btn o" style="color:#fff;border-color:#fff" id="authbtn">Sign in with Google</button></div></header>
+<div id="gatebar" hidden><span>Preview mode. Sign in with Google to add or change data.</span><button class="btn" onclick="openLogin()">Sign in with Google</button></div>
 <div class="row"><button class="btn o" style="color:#fff;border-color:#fff" id="undo" onclick="undo()" title="Undo (Ctrl+Z)" disabled>↶ Undo</button><button class="btn o" style="color:#fff;border-color:#fff" id="redo" onclick="redo()" title="Redo (Ctrl+Y)" disabled>↷ Redo</button><button class="btn o" style="color:#fff;border-color:#fff" id="th">Light/Dark</button><button class="btn o" style="color:#fff;border-color:#fff" id="authbtn">Sign in / Sign up</button></div></header>
 <div id="gatebar" hidden><span>Preview mode. Sign in or sign up to add or change data.</span><button class="btn" onclick="openLogin()">Sign in / Sign up</button></div>
 <nav id="nav"></nav>
+<dialog id="login" aria-labelledby="lgt"><form id="lgf" onsubmit="return false">
 <dialog id="login" aria-labelledby="lgt"><form id="lgf">
 <div class="row" style="margin-bottom:12px"><button type="button" class="btn" id="mIn" onclick="openLogin('in')">Sign in</button><button type="button" class="btn o" id="mUp" onclick="openLogin('up')">Sign up</button></div>
 <h2 id="lgt">Sign in</h2>
+<div id="lgG"><p class="mu" id="lgInfo">Sign in with your Google (Gmail) account.</p><button type="button" class="btn" id="lgGo">Continue with Google</button></div>
+<div id="lgU" hidden><p class="mu">Signed in. Choose a username for your account (3–24 letters, numbers, . _ -).</p><label>Username<br><input id="lgu" autocomplete="username" maxlength="24"></label><button type="button" class="btn" id="lgSave">Save username</button></div>
+<div id="lgP" hidden><p>Your account is registered, but it does not have permission to edit auction data yet. Ask the admin to switch on “Can edit” for your Gmail.</p><button type="button" class="btn o" id="lgOut">Sign out</button></div>
 <label>Username<br><input id="lgu" autocomplete="username" required></label>
 <label>Password<br><input id="lgp" type="password" autocomplete="current-password" required></label>
 <label id="lgcw">Confirm password<br><input id="lgc" type="password" autocomplete="new-password"></label>
 <p id="lgm" role="alert"></p>
+<div class="row"><button type="button" class="btn o" onclick="document.getElementById('login').close()">Back to preview</button></div>
 <div class="row"><button class="btn" id="lgs">Sign in</button><button type="button" class="btn o" onclick="document.getElementById('login').close()">Back to preview</button></div>
 </form></dialog>
 <main id="m"></main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,updateDoc,onSnapshot,collection,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ===== 1) PASTE YOUR FIREBASE WEB-APP CONFIG HERE (see SETUP.md) ===== */
+const FIREBASE_CONFIG = {apiKey: "AIzaSyAIM0WWu-EvjSSi17YjtWFrCSuifbAbYKE",authDomain: "auction-admin-5.firebaseapp.com",projectId: "auction-admin-5",appId: "1:209469389119:web:18535ce4bf2ecfca087b8a"};
+/* ===== 2) ADMIN GMAIL(S): can see all users and always can edit. Must match firestore.rules ===== */
+const ADMIN_EMAILS=["shreyasshankarachar@gmail.com"];
+/* ================================================================== */
+
+const FB=window.FB;FB.adminEmails=ADMIN_EMAILS.map(x=>x.toLowerCase());
+if(/PASTE/.test(JSON.stringify(FIREBASE_CONFIG))){
+  FB.local=true;FB.ready=false;window.FB_ERR='Cloud login is not configured yet. Running in local-only mode.';FB.changed();
+}else{
+const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),db=getFirestore(app);
+const KNOWN=new Set(),BLOBS=new Map();let unsubMe=null,unsubUsers=null,warned={};
+const warn=(k,m)=>{console.warn(m);if(!warned[k]){warned[k]=1;alert(m)}};
+const hid=str=>{let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (h2>>>0).toString(16)+(h1>>>0).toString(16)+str.length.toString(16)};
+function pack(S){const blobs=new Map(),c={...S};delete c.tab;delete c.msg;
+  const json=JSON.stringify(c,(k,v)=>{if(typeof v==='string'&&v.length>1500&&v.startsWith('data:')){const id=hid(v);blobs.set(id,v);return '@b:'+id}return v});
+  return {json,blobs}}
+async function unpack(json){const ids=[...new Set([...json.matchAll(/"@b:([0-9a-z]+)"/g)].map(m=>m[1]))];
+  await Promise.all(ids.filter(id=>!BLOBS.has(id)).map(async id=>{try{const d=await getDoc(doc(db,'blobs',id));if(d.exists())BLOBS.set(id,d.data().d)}catch(x){console.warn('blob',id,x)}}));
+  ids.forEach(id=>KNOWN.add(id));
+  return JSON.parse(json,(k,v)=>typeof v==='string'&&v.startsWith('@b:')?(BLOBS.get(v.slice(3))||''):v)}
+let busy=false,again=false,timer=null;
+async function run(){if(busy){again=true;return}busy=true;
+  try{if(authed()){const rev=+localStorage.getItem('mpl_rev')||Date.now();if(!localStorage.getItem('mpl_rev'))localStorage.setItem('mpl_rev',String(rev));
+    const {json,blobs}=pack(S);
+    if(json.length>700000){warn('big','Cloud save skipped: the auction data is too large (over about 700 KB without photos).')}
+    else{for(const [id,d] of blobs){if(KNOWN.has(id))continue;if(d.length>900000){warn('img','One image is too large for cloud sync and was skipped. Use a smaller image.');continue}
+        await setDoc(doc(db,'blobs',id),{d});BLOBS.set(id,d);KNOWN.add(id)}
+      await setDoc(doc(db,'auction','main'),{json,rev,by:FB.user.uid})}}}
+  catch(x){console.error(x);warn('save','Cloud save failed: '+(x.code||x.message)+'. Your data is still saved in this browser.')}
+  busy=false;if(again){again=false;run()}}
+FB.cloudSave=()=>{clearTimeout(timer);timer=setTimeout(run,700)};
+let snapNow=null,reconciling=false;
+async function reconcile(){if(!snapNow||reconciling)return;reconciling=true;
+  try{const snap=snapNow,canW=authed(),L=+localStorage.getItem('mpl_rev')||0;
+    if(!snap.exists()){if(canW)FB.cloudSave();return}
+    const d=snap.data();
+    if(d.rev>L||(!canW&&d.rev!==L)){
+      const obj=await unpack(d.json);
+      if(canW&&(+localStorage.getItem('mpl_rev')||0)>d.rev)return;
+      applyRemote(obj,d.rev)}
+    else if(L>d.rev&&canW&&!snap.metadata.hasPendingWrites)FB.cloudSave()
+  }catch(x){console.error(x)}finally{reconciling=false}}
+onSnapshot(doc(db,'auction','main'),snap=>{snapNow=snap;reconcile()},x=>console.warn('read',x));
+FB.signIn=async()=>{const p=new GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+  try{await signInWithPopup(auth,p)}catch(x){if(x.code=='auth/popup-blocked'||x.code=='auth/operation-not-supported-in-this-environment')await signInWithRedirect(auth,p);else throw x}};
+FB.signOut=async()=>{await signOut(auth);location.reload()};
+FB.setUsername=async v=>{const uid=FB.user.uid;
+  try{await setDoc(doc(db,'usernames',v),{uid})}catch(x){throw new Error('That username is taken or not allowed. Try another.')}
+  await updateDoc(doc(db,'users',uid),{username:v})};
+FB.setEdit=(uid,val)=>updateDoc(doc(db,'users',uid),{canEdit:!!val}).catch(x=>alert('Could not change permission: '+(x.code||x.message)));
+onAuthStateChanged(auth,async u=>{
+  if(unsubMe){unsubMe();unsubMe=null}if(unsubUsers){unsubUsers();unsubUsers=null}
+  FB.user=u;FB.profile=null;FB.admin=false;FB.users=[];FB.ready=true;
+  if(!u){FB.changed();return}
+  FB.admin=!!u.emailVerified&&FB.adminEmails.includes((u.email||'').toLowerCase());
+  const ref=doc(db,'users',u.uid);
+  try{const snap=await getDoc(ref);
+    if(!snap.exists())await setDoc(ref,{email:u.email||'',name:u.displayName||'',photo:u.photoURL||'',username:'',canEdit:false,createdAt:serverTimestamp(),lastLogin:serverTimestamp()});
+    else await updateDoc(ref,{lastLogin:serverTimestamp(),name:u.displayName||'',photo:u.photoURL||''})}
+  catch(x){console.error(x);alert('Could not register your account: '+(x.code||x.message)+'. Check the Firestore rules in SETUP.md.')}
+  unsubMe=onSnapshot(ref,s=>{FB.profile=s.exists()?s.data():null;FB.changed();reconcile()},x=>console.warn('me',x));
+  if(FB.admin)unsubUsers=onSnapshot(collection(db,'users'),s=>{FB.users=s.docs.map(d=>({id:d.id,...d.data()}));if(S.tab=='users'){const ae=document.activeElement;if(!ae||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))render()}},x=>console.warn('users',x));
+});
+}
+</script>
 <script>
 const KEY='mpl_auction_v1';
 const def=()=>({v2:1,cfg:{purse:100000,min:12,max:13,base:2000,inc:100,slab:5000,inc2:250},
@@ -157,6 +237,7 @@ if(!S.v2){Object.assign(S.cfg,{base:2000,inc:100,slab:5000,inc2:250});S.players.
 const VIEWK=['tab','msg','tpage','reveal','showPurse'];
 const sig=o=>{const c={...o};VIEWK.forEach(k=>delete c[k]);return JSON.stringify(c)};
 let CUR=JSON.stringify(S),CSIG=sig(S),UNDO=[],REDO=[];
+const persist=()=>{try{localStorage.setItem(KEY,CUR);localStorage.setItem('mpl_rev',String(Date.now()))}catch(x){alert('Browser storage is full. Use smaller images or fewer photos.')}if(window.FB&&FB.cloudSave)FB.cloudSave()};
 const persist=()=>{try{localStorage.setItem(KEY,CUR)}catch(x){alert('Browser storage is full. Use smaller images or fewer photos.')}};
 function updHist(){const u=document.getElementById('undo'),r=document.getElementById('redo');if(!u)return;u.disabled=!UNDO.length;r.disabled=!REDO.length;u.textContent='↶ Undo'+(UNDO.length?' ('+UNDO.length+')':'');r.textContent='↷ Redo'+(REDO.length?' ('+REDO.length+')':'')}
 const save=()=>{const s=sig(S);
@@ -169,6 +250,25 @@ function redo(){restore(REDO,UNDO)}
 updHist();
 addEventListener('keydown',ev=>{if(isD()||!authed()||!(ev.ctrlKey||ev.metaKey)||ev.altKey)return;if(/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName))return;const k=ev.key.toLowerCase();if(k=='z'&&!ev.shiftKey){ev.preventDefault();undo()}else if(k=='y'||(k=='z'&&ev.shiftKey)){ev.preventDefault();redo()}});
 const $=s=>document.querySelector(s);
+window.FB={ready:false,local:false,user:null,profile:null,admin:false,users:[],adminEmails:[]};
+const authed=()=>FB.local||!!(FB.user&&FB.profile&&FB.profile.username&&(FB.admin||FB.profile.canEdit));
+function gate(){const ok=authed();$('#gatebar').hidden=ok;$('#authbtn').textContent=FB.local?'Local mode':FB.user?'Sign out':'Sign in with Google';if(!ok){$('#undo').disabled=true;$('#redo').disabled=true}else updHist()}
+function openLogin(){const g=$('#lgG'),u=$('#lgU'),p=$('#lgP');g.hidden=u.hidden=p.hidden=true;$('#lgm').textContent='';
+ if(!FB.ready){g.hidden=false;$('#lgInfo').textContent=window.FB_ERR||'Connecting…';$('#lgGo').disabled=true}
+ else if(!FB.user){g.hidden=false;$('#lgInfo').textContent='Sign in with your Google (Gmail) account.';$('#lgGo').disabled=false}
+ else if(!FB.profile||!FB.profile.username){u.hidden=false}
+ else if(!authed()){p.hidden=false}
+ else{$('#login').open&&$('#login').close();return}
+ if(!$('#login').open)$('#login').showModal()}
+function applyRemote(obj,rev){const keep={};['tab','msg'].forEach(k=>{if(S[k]!==undefined)keep[k]=S[k]});S=Object.assign(obj,keep);if(!S.v2)S.v2=1;
+ CUR=JSON.stringify(S);CSIG=sig(S);try{localStorage.setItem(KEY,CUR);localStorage.setItem('mpl_rev',String(rev))}catch(x){}
+ const ae=document.activeElement;if(isD()||!ae||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))render()}
+FB.changed=()=>{gate();if(!FB.admin&&S.tab=='users')S.tab='setup';if($('#login').open)openLogin();const ae=document.activeElement;if(!ae||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))render();if(authed())loadLinks()};
+function vUsers(){const rows=[...FB.users].sort((a,b)=>((b.lastLogin&&b.lastLogin.seconds)||0)-((a.lastLogin&&a.lastLogin.seconds)||0));
+ const f=t=>t&&t.toDate?t.toDate().toLocaleString():'—';
+ return `<div class="card"><h2>Registered users (${rows.length})</h2><p class="mu">Sign-in is handled by Google, so passwords are never stored in this app. Switch on “Can edit” for people allowed to change auction data.</p>
+ <div class="wrap"><table><tr><th>Username</th><th>Gmail</th><th>Name</th><th>Signed up</th><th>Last login</th><th>Can edit</th></tr>
+ ${rows.map(u=>`<tr><td>${e(u.username||'(not set yet)')}</td><td>${e(u.email)}</td><td>${e(u.name)}</td><td>${f(u.createdAt)}</td><td>${f(u.lastLogin)}</td><td>${FB.adminEmails.includes(String(u.email||'').toLowerCase())?'Admin':`<input type="checkbox" data-uid="${e(u.id)}" ${u.canEdit?'checked':''} onchange="FB.setEdit(this.dataset.uid,this.checked)">`}</td></tr>`).join('')||'<tr><td colspan="6" class="mu">No users yet.</td></tr>'}</table></div></div>`}
 const AKEY='mpl_auth_v1',SKEY='mpl_session';
 const users=()=>{try{const a=JSON.parse(localStorage.getItem(AKEY));return a?[].concat(a):[]}catch(x){return []}};
 const token=a=>a.user+':'+a.hash;
@@ -577,13 +677,19 @@ function render(){
  brand();
  if(isD()){$('#gatebar').hidden=true;document.body.className='disp';$('header').style.display='none';$('#nav').style.display='none';$('#m').style.padding='0';$('#m').style.maxWidth='none';const K=[S.tpage,S.reveal,S.showPurse,S.cur,S.cur?'':(S.last&&S.last.pid+S.last.type)].join('|');const nw=K!==window.__K;window.__K=K;$('#m').className=nw?'enter':'';$('#m').innerHTML=vDisplay();if(nw)scrollTo(0,0);if(nw&&!S.cur&&!S.tpage&&!S.reveal&&!S.showPurse&&S.last&&S.last.type=='SOLD')confetti();return}
  document.body.className='';$('header').style.display='';$('#nav').style.display='';$('#m').style.padding='';$('#m').style.maxWidth='';
+ const tabs=[['setup','Setup'],['auction','Live auction'],['teams','Teams'],['ledger','Ledger']];if(FB.admin)tabs.push(['users','Users']);
  const tabs=[['setup','Setup'],['auction','Live auction'],['teams','Teams'],['ledger','Ledger']];
  $('#nav').innerHTML=tabs.map(([k,l])=>`<button class="${S.tab==k?'on':''}" onclick="tab('${k}')">${l}</button>`).join('');
+ $('#m').innerHTML=({setup:vSetup,auction:vAuction,teams:vTeams,ledger:vLedger,users:vUsers}[S.tab]||vSetup)();
  $('#m').innerHTML={setup:vSetup,auction:vAuction,teams:vTeams,ledger:vLedger}[S.tab]();
  const a=$('#amt');if(a)a.oninput=()=>{};gate()}
 $('#th').onclick=()=>{const r=document.documentElement,d=r.dataset.theme=='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);r.dataset.theme=d?'light':'dark'};
 addEventListener('keydown',ev=>{if(isD()||ev.ctrlKey||ev.metaKey||ev.altKey)return;if(/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName))return;if(ev.key=='p'||ev.key=='P')togglePurse()});
 addEventListener('hashchange',render);
+$('#lgGo').onclick=()=>{$('#lgm').textContent='';FB.signIn().catch(x=>{$('#lgm').textContent=(x&&x.code=='auth/popup-closed-by-user')?'Sign-in window was closed.':'Sign-in failed: '+((x&&x.message)||x)})};
+$('#lgSave').onclick=async()=>{const v=$('#lgu').value.trim().toLowerCase();if(!/^[a-z0-9_.-]{3,24}$/.test(v)){$('#lgm').textContent='Use 3–24 letters, numbers, . _ or -';return}try{await FB.setUsername(v)}catch(x){$('#lgm').textContent=x.message||'Could not save username.'}};
+$('#lgOut').onclick=()=>FB.signOut();
+$('#authbtn').onclick=()=>{if(FB.local)return;if(FB.user)FB.signOut();else openLogin()};
 $('#lgf').onsubmit=submitLogin;
 $('#authbtn').onclick=()=>{if(authed()){sessionStorage.removeItem(SKEY);location.reload()}else openLogin()};
 if(!isD()&&authed())setTimeout(loadLinks,0);
