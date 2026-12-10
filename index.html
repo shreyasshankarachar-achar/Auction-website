@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>MPL Season 2 Player Auction</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f3f5f9;--sf:#fff;--tx:#14213d;--mu:#5b667a;--ac:#1d4e89;--ac2:#c8102e;--ok:#12805c;--bd:#d5dbe6;--hl:#fff4cf;color-scheme:light}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1424;--sf:#172038;--tx:#eef1f8;--mu:#9aa6c0;--ac:#6aa5ee;--ac2:#ff6b81;--ok:#3ccf9d;--bd:#2a3556;--hl:#3b3512;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1424;--sf:#172038;--tx:#eef1f8;--mu:#9aa6c0;--ac:#6aa5ee;--ac2:#ff6b81;--ok:#3ccf9d;--bd:#2a3556;--hl:#3b3512;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 "Trebuchet MS","Segoe UI",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--ac);color:#fff}
+header h1{margin:0;font:800 20px "Georgia",serif}
+header small{opacity:.85}
+nav{display:flex;gap:4px;padding:8px 16px 0;flex-wrap:wrap}
+nav button{background:none;border:0;border-bottom:3px solid transparent;color:var(--mu);padding:8px 14px;font:inherit;font-weight:700;cursor:pointer}
+nav button.on{color:var(--ac);border-color:var(--ac)}
+main{padding:12px 16px 40px;max-width:1200px;margin:auto}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:12px}
+h2{margin:0 0 8px;font-size:17px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,input,select,textarea{font:inherit;color:var(--tx)}
+input,select,textarea{background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:6px 8px;max-width:100%}
+textarea{width:100%;min-height:120px}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:6px;padding:8px 14px;font-weight:700;cursor:pointer}
+.btn.r{background:var(--ac2)}.btn.g{background:var(--ok)}.btn.o{background:none;color:var(--ac);border:1px solid var(--ac)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ac2);outline-offset:1px}
+.stage{text-align:center;padding:18px}
+.pid{color:var(--mu);font-weight:700}
+.pname{font:800 clamp(26px,5vw,42px) Georgia,serif;margin:4px 0}
+.bidnum{font:800 clamp(38px,9vw,72px) Georgia,serif;color:var(--ac2);line-height:1.1}
+.who{font-size:18px;font-weight:700}
+.calls{font:800 22px Georgia,serif;color:var(--ok);min-height:30px}
+.tb{padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)}
+.tb.lead{background:var(--hl);border-color:var(--ac2)}
+.tb b{display:block}
+.tb .m{color:var(--mu);font-size:13px}
+.tb button{width:100%;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:left}
+.wrap{overflow-x:auto}
+.pill{padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700;background:var(--bd)}
+.pill.sold{background:var(--ok);color:#fff}.pill.unsold{background:var(--ac2);color:#fff}
+.msg{min-height:22px;color:var(--ac2);font-weight:700}
+.mu{color:var(--mu)}
+body.disp{background:#0b1226;color:#fff;min-height:100vh;overflow-x:hidden;overflow-y:auto}
+.ds{min-height:100vh;display:flex;align-items:center;justify-content:center;gap:4vw;padding:4vw;flex-wrap:wrap}
+.dph{width:min(38vw,480px);min-width:220px;aspect-ratio:1/1;object-fit:cover;border-radius:16px;border:4px solid #c8102e}
+.dph.ini{display:flex;align-items:center;justify-content:center;font:800 110px Georgia,serif;background:#1d4e89}
+.dt{flex:1 1 380px;max-width:780px}
+.dsm{font-size:clamp(16px,2.2vw,28px);color:#9aa6c0}
+.dn{font:800 clamp(36px,6vw,88px) Georgia,serif;line-height:1.05;margin:6px 0}
+.dbid{font:800 clamp(56px,11vw,170px) Georgia,serif;color:#ffd166;line-height:1;margin-top:3vh}
+.dlead{font-size:clamp(22px,3.4vw,48px);font-weight:700;display:flex;align-items:center;gap:14px;margin-top:1vh}
+.dcalls{font:800 clamp(24px,3vw,44px) Georgia,serif;color:#3ccf9d;min-height:1.3em}
+.dsold{font:800 clamp(60px,12vw,180px) Georgia,serif;color:#3ccf9d;line-height:1}
+.dsold.u{color:#ff6b81}
+.rl{width:min(22vw,200px);height:min(22vw,200px);object-fit:contain}
+.rrow{display:flex;flex-wrap:wrap;gap:3vw;justify-content:center;margin-top:3vh}
+.rc{text-align:center;width:min(22vw,260px);min-width:150px}
+.rc img,.rini{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:16px;border:3px solid #c8102e}
+.rini{display:flex;align-items:center;justify-content:center;font:800 60px Georgia,serif;background:#1d4e89}
+.rc b{display:block;font-size:clamp(18px,2.2vw,30px);margin-top:8px}
+.rc span{color:#9aa6c0;font-size:clamp(14px,1.6vw,22px)}
+.tp{padding:2.5vw 2.5vw 80px;display:flex;flex-direction:column;gap:1.8vh}
+.tph{display:flex;align-items:center;gap:2vw}
+.tph img{height:min(15vh,150px);width:auto;max-width:30vw;object-fit:contain}
+.tpp{display:flex;flex-wrap:wrap;gap:1.2vw}
+.tpp .rc{width:min(10.5vw,125px);min-width:84px}
+.tpp.s .rc{width:min(13vw,165px);min-width:100px}
+.tpp .rc b{font-size:clamp(12px,1.3vw,18px);margin-top:4px}
+.tpp .rc span{font-size:clamp(11px,1.1vw,15px)}
+.tpp .rini{font-size:34px}
+@keyframes bg{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes inl{from{transform:translateX(-90px) rotate(-5deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes glow{0%,100%{box-shadow:0 0 16px #c8102e88}50%{box-shadow:0 0 44px #ffd166cc}}
+@keyframes slam{0%{transform:scale(3.2) rotate(-14deg);opacity:0}70%{transform:scale(.92) rotate(-3deg);opacity:1}100%{transform:scale(1) rotate(-3deg);opacity:1}}
+@keyframes fall{to{transform:translateY(112vh) rotate(720deg)}}
+@keyframes shine{to{background-position:200% center}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+header{background:linear-gradient(90deg,#1d4e89,#3a2a8a,#c8102e,#1d4e89);background-size:300% 100%;animation:bg 12s ease infinite}
+.btn{transition:transform .15s,filter .15s}
+.btn:not(:disabled):hover{transform:translateY(-2px);filter:brightness(1.12)}
+.btn:not(:disabled):active{transform:scale(.96)}
+.tb{transition:transform .2s,box-shadow .2s}
+.tb:hover{transform:translateY(-3px);box-shadow:0 8px 20px #0003}
+.tb.lead{animation:glow 1.6s ease-in-out infinite}
+.bidnum{animation:pop .35s ease both}
+nav button{transition:color .2s,border-color .2s}
+body.disp{background:linear-gradient(135deg,#0b1226,#1d2a5c,#3a0f2e,#0b1226);background-size:300% 300%;animation:bg 18s ease infinite}
+.dph{animation:glow 2.4s ease-in-out infinite}
+.dbid{background:linear-gradient(90deg,#ffd166,#fff6d6,#ffd166);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:pop .4s ease both,shine 3s linear infinite}
+.dlead{animation:pulse 2.2s ease-in-out infinite;transform-origin:left center}
+.dsold{display:inline-block;animation:slam .7s cubic-bezier(.2,.9,.3,1.1) both;text-shadow:0 0 40px #3ccf9d88}
+.enter .dph{animation:inl .7s cubic-bezier(.2,.9,.3,1.2) both,glow 2.4s ease-in-out .7s infinite}
+.enter .dt>*,.enter .dn{animation:up .6s ease both}
+.enter .dt>*:nth-child(2){animation-delay:.1s}
+.enter .dt>*:nth-child(3){animation-delay:.2s}
+.enter .dt>*:nth-child(4){animation-delay:.3s}
+.enter .dt>.dbid{animation:pop .5s .3s ease both,shine 3s linear infinite}
+.enter .dt>.dsold{animation:slam .7s cubic-bezier(.2,.9,.3,1.1) both}
+.enter .rc,.enter .dteams div{animation:up .6s ease both}
+.enter .rc:nth-child(2),.enter .dteams div:nth-child(2){animation-delay:.08s}
+.enter .rc:nth-child(3),.enter .dteams div:nth-child(3){animation-delay:.16s}
+.enter .rc:nth-child(4){animation-delay:.24s}
+.enter .rc:nth-child(5){animation-delay:.32s}
+.enter .rc:nth-child(6){animation-delay:.4s}
+.enter .rc:nth-child(7){animation-delay:.48s}
+.enter .rc:nth-child(n+8){animation-delay:.56s}
+.enter .rl,.enter .tph img{animation:pop .7s ease both}
+.cf{position:fixed;top:-24px;width:10px;height:16px;z-index:50;pointer-events:none;animation:fall linear forwards}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.dteams{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;margin-top:4vh}
+.dteams div{background:#172038;border-radius:12px;padding:16px 24px;text-align:center;min-width:200px;font-size:20px}
+#gatebar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:8px 16px;background:var(--hl);font-weight:700}
+#gatebar[hidden]{display:none}
+#login{width:min(360px,92vw);border:1px solid var(--bd);border-radius:12px;padding:20px;background:var(--sf);color:var(--tx)}
+#login::backdrop{background:rgba(0,0,0,.55)}
+#login label{display:block;margin-bottom:10px}
+#login label[hidden]{display:none}
+#login input{width:100%}
+#lgm{color:var(--ac2);font-weight:700;margin:0 0 8px;min-height:1.4em}
+</style>
+</head>
+<body>
+<header><div><h1>MPL Season 2 · Player Auction</h1><small>B.M.S. College of Engineering · Dept. of Management Studies</small></div>
+<div class="row"><button class="btn o" style="color:#fff;border-color:#fff" id="undo" onclick="undo()" title="Undo (Ctrl+Z)" disabled>↶ Undo</button><button class="btn o" style="color:#fff;border-color:#fff" id="redo" onclick="redo()" title="Redo (Ctrl+Y)" disabled>↷ Redo</button><button class="btn o" style="color:#fff;border-color:#fff" id="th">Light/Dark</button><button class="btn o" style="color:#fff;border-color:#fff" id="authbtn">Sign in with Google</button></div></header>
+<div id="gatebar" hidden><span>Preview mode. Sign in with Google to add or change data.</span><button class="btn" onclick="openLogin()">Sign in with Google</button></div>
+<nav id="nav"></nav>
+<dialog id="login" aria-labelledby="lgt"><form id="lgf" onsubmit="return false">
+<h2 id="lgt">Sign in</h2>
+<div id="lgG"><p class="mu" id="lgInfo">Sign in with your Google (Gmail) account.</p><button type="button" class="btn" id="lgGo">Continue with Google</button></div>
+<div id="lgU" hidden><p class="mu">Signed in. Choose a username for your account (3–24 letters, numbers, . _ -).</p><label>Username<br><input id="lgu" autocomplete="username" maxlength="24"></label><button type="button" class="btn" id="lgSave">Save username</button></div>
+<div id="lgP" hidden><p>Your account is registered, but it does not have permission to edit auction data yet. Ask the admin to switch on “Can edit” for your Gmail.</p><button type="button" class="btn o" id="lgOut">Sign out</button></div>
+<p id="lgm" role="alert"></p>
+<div class="row"><button type="button" class="btn o" onclick="document.getElementById('login').close()">Back to preview</button></div>
+</form></dialog>
+<main id="m"></main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,updateDoc,onSnapshot,collection,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ===== 1) PASTE YOUR FIREBASE WEB-APP CONFIG HERE (see SETUP.md) ===== */
+const FIREBASE_CONFIG = {apiKey: "AIzaSyAIM0WWu-EvjSSi17YjtWFrCSuifbAbYKE",authDomain: "auction-admin-5.firebaseapp.com",projectId: "auction-admin-5",appId: "1:209469389119:web:18535ce4bf2ecfca087b8a"};
+/* ===== 2) ADMIN GMAIL(S): can see all users and always can edit. Must match firestore.rules ===== */
+const ADMIN_EMAILS=["shreyasshankarachar@gmail.com"];
+/* ================================================================== */
+
+const FB=window.FB;FB.adminEmails=ADMIN_EMAILS.map(x=>x.toLowerCase());
+if(/PASTE/.test(JSON.stringify(FIREBASE_CONFIG))){
+  FB.local=true;FB.ready=false;window.FB_ERR='Cloud login is not configured yet. Running in local-only mode.';FB.changed();
+}else{
+const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),db=getFirestore(app);
+const KNOWN=new Set(),BLOBS=new Map();let unsubMe=null,unsubUsers=null,warned={};
+const warn=(k,m)=>{console.warn(m);if(!warned[k]){warned[k]=1;alert(m)}};
+const hid=str=>{let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (h2>>>0).toString(16)+(h1>>>0).toString(16)+str.length.toString(16)};
+function pack(S){const blobs=new Map(),c={...S};delete c.tab;delete c.msg;
+  const json=JSON.stringify(c,(k,v)=>{if(typeof v==='string'&&v.length>1500&&v.startsWith('data:')){const id=hid(v);blobs.set(id,v);return '@b:'+id}return v});
+  return {json,blobs}}
+async function unpack(json){const ids=[...new Set([...json.matchAll(/"@b:([0-9a-z]+)"/g)].map(m=>m[1]))];
+  await Promise.all(ids.filter(id=>!BLOBS.has(id)).map(async id=>{try{const d=await getDoc(doc(db,'blobs',id));if(d.exists())BLOBS.set(id,d.data().d)}catch(x){console.warn('blob',id,x)}}));
+  ids.forEach(id=>KNOWN.add(id));
+  return JSON.parse(json,(k,v)=>typeof v==='string'&&v.startsWith('@b:')?(BLOBS.get(v.slice(3))||''):v)}
+let busy=false,again=false,timer=null;
+async function run(){if(busy){again=true;return}busy=true;
+  try{if(authed()){const rev=+localStorage.getItem('mpl_rev')||Date.now();if(!localStorage.getItem('mpl_rev'))localStorage.setItem('mpl_rev',String(rev));
+    const {json,blobs}=pack(S);
+    if(json.length>700000){warn('big','Cloud save skipped: the auction data is too large (over about 700 KB without photos).')}
+    else{for(const [id,d] of blobs){if(KNOWN.has(id))continue;if(d.length>900000){warn('img','One image is too large for cloud sync and was skipped. Use a smaller image.');continue}
+        await setDoc(doc(db,'blobs',id),{d});BLOBS.set(id,d);KNOWN.add(id)}
+      await setDoc(doc(db,'auction','main'),{json,rev,by:FB.user.uid})}}}
+  catch(x){console.error(x);warn('save','Cloud save failed: '+(x.code||x.message)+'. Your data is still saved in this browser.')}
+  busy=false;if(again){again=false;run()}}
+FB.cloudSave=()=>{clearTimeout(timer);timer=setTimeout(run,700)};
+let snapNow=null,reconciling=false;
+async function reconcile(){if(!snapNow||reconciling)return;reconciling=true;
+  try{const snap=snapNow,canW=authed(),L=+localStorage.getItem('mpl_rev')||0;
+    if(!snap.exists()){if(canW)FB.cloudSave();return}
+    const d=snap.data();
+    if(d.rev>L||(!canW&&d.rev!==L)){
+      const obj=await unpack(d.json);
+      if(canW&&(+localStorage.getItem('mpl_rev')||0)>d.rev)return;
+      applyRemote(obj,d.rev)}
+    else if(L>d.rev&&canW&&!snap.metadata.hasPendingWrites)FB.cloudSave()
+  }catch(x){console.error(x)}finally{reconciling=false}}
+onSnapshot(doc(db,'auction','main'),snap=>{snapNow=snap;reconcile()},x=>console.warn('read',x));
+FB.signIn=async()=>{const p=new GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+  try{await signInWithPopup(auth,p)}catch(x){if(x.code=='auth/popup-blocked'||x.code=='auth/operation-not-supported-in-this-environment')await signInWithRedirect(auth,p);else throw x}};
+FB.signOut=async()=>{await signOut(auth);location.reload()};
+FB.setUsername=async v=>{const uid=FB.user.uid;
+  try{await setDoc(doc(db,'usernames',v),{uid})}catch(x){throw new Error('That username is taken or not allowed. Try another.')}
+  await updateDoc(doc(db,'users',uid),{username:v})};
+FB.setEdit=(uid,val)=>updateDoc(doc(db,'users',uid),{canEdit:!!val}).catch(x=>alert('Could not change permission: '+(x.code||x.message)));
+onAuthStateChanged(auth,async u=>{
+  if(unsubMe){unsubMe();unsubMe=null}if(unsubUsers){unsubUsers();unsubUsers=null}
+  FB.user=u;FB.profile=null;FB.admin=false;FB.users=[];FB.ready=true;
+  if(!u){FB.changed();return}
+  FB.admin=!!u.emailVerified&&FB.adminEmails.includes((u.email||'').toLowerCase());
+  const ref=doc(db,'users',u.uid);
+  try{const snap=await getDoc(ref);
+    if(!snap.exists())await setDoc(ref,{email:u.email||'',name:u.displayName||'',photo:u.photoURL||'',username:'',canEdit:false,createdAt:serverTimestamp(),lastLogin:serverTimestamp()});
+    else await updateDoc(ref,{lastLogin:serverTimestamp(),name:u.displayName||'',photo:u.photoURL||''})}
+  catch(x){console.error(x);alert('Could not register your account: '+(x.code||x.message)+'. Check the Firestore rules in SETUP.md.')}
+  unsubMe=onSnapshot(ref,s=>{FB.profile=s.exists()?s.data():null;FB.changed();reconcile()},x=>console.warn('me',x));
+  if(FB.admin)unsubUsers=onSnapshot(collection(db,'users'),s=>{FB.users=s.docs.map(d=>({id:d.id,...d.data()}));if(S.tab=='users'){const ae=document.activeElement;if(!ae||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))render()}},x=>console.warn('users',x));
+});
+}
+</script>
+<script>
+const KEY='mpl_auction_v1';
+const def=()=>({v2:1,cfg:{purse:100000,min:12,max:13,base:2000,inc:100,slab:5000,inc2:250},
+teams:[1,2,3].map(i=>({id:i,name:'Team '+i,owners:'',manager:'',captain:''})),
+players:[],cur:null,bid:null,calls:0,log:[],round:1,tab:'setup',msg:''});
+let S;try{S=JSON.parse(localStorage.getItem(KEY))||def()}catch(x){S=def()}
+if(!S.v2){Object.assign(S.cfg,{base:2000,inc:100,slab:5000,inc2:250});S.players.forEach(p=>p.base=2000);if(S.bid&&S.bid.amt<2000){S.bid=null;S.hist=[];S.calls=0}S.v2=1}
+const VIEWK=['tab','msg','tpage','reveal','showPurse'];
+const sig=o=>{const c={...o};VIEWK.forEach(k=>delete c[k]);return JSON.stringify(c)};
+let CUR=JSON.stringify(S),CSIG=sig(S),UNDO=[],REDO=[];
+const persist=()=>{try{localStorage.setItem(KEY,CUR);localStorage.setItem('mpl_rev',String(Date.now()))}catch(x){alert('Browser storage is full. Use smaller images or fewer photos.')}if(window.FB&&FB.cloudSave)FB.cloudSave()};
+function updHist(){const u=document.getElementById('undo'),r=document.getElementById('redo');if(!u)return;u.disabled=!UNDO.length;r.disabled=!REDO.length;u.textContent='↶ Undo'+(UNDO.length?' ('+UNDO.length+')':'');r.textContent='↷ Redo'+(REDO.length?' ('+REDO.length+')':'')}
+const save=()=>{const s=sig(S);
+ if(s!==CSIG){UNDO.push(CUR);REDO=[];CSIG=s;
+  while(UNDO.length>50||(UNDO.length>1&&UNDO.reduce((a,x)=>a+x.length,0)>60e6))UNDO.shift()}
+ CUR=JSON.stringify(S);persist();updHist()};
+function restore(from,to){if(!from.length)return;to.push(CUR);const snap=JSON.parse(from.pop());VIEWK.forEach(k=>{if(S[k]===undefined)delete snap[k];else snap[k]=S[k]});S=snap;if(S.tab=='auction')live();CUR=JSON.stringify(S);CSIG=sig(S);persist();updHist();render()}
+function undo(){restore(UNDO,REDO)}
+function redo(){restore(REDO,UNDO)}
+updHist();
+addEventListener('keydown',ev=>{if(isD()||!authed()||!(ev.ctrlKey||ev.metaKey)||ev.altKey)return;if(/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName))return;const k=ev.key.toLowerCase();if(k=='z'&&!ev.shiftKey){ev.preventDefault();undo()}else if(k=='y'||(k=='z'&&ev.shiftKey)){ev.preventDefault();redo()}});
+const $=s=>document.querySelector(s);
+window.FB={ready:false,local:false,user:null,profile:null,admin:false,users:[],adminEmails:[]};
+const authed=()=>FB.local||!!(FB.user&&FB.profile&&FB.profile.username&&(FB.admin||FB.profile.canEdit));
+function gate(){const ok=authed();$('#gatebar').hidden=ok;$('#authbtn').textContent=FB.local?'Local mode':FB.user?'Sign out':'Sign in with Google';if(!ok){$('#undo').disabled=true;$('#redo').disabled=true}else updHist()}
+function openLogin(){const g=$('#lgG'),u=$('#lgU'),p=$('#lgP');g.hidden=u.hidden=p.hidden=true;$('#lgm').textContent='';
+ if(!FB.ready){g.hidden=false;$('#lgInfo').textContent=window.FB_ERR||'Connecting…';$('#lgGo').disabled=true}
+ else if(!FB.user){g.hidden=false;$('#lgInfo').textContent='Sign in with your Google (Gmail) account.';$('#lgGo').disabled=false}
+ else if(!FB.profile||!FB.profile.username){u.hidden=false}
+ else if(!authed()){p.hidden=false}
+ else{$('#login').open&&$('#login').close();return}
+ if(!$('#login').open)$('#login').showModal()}
+function applyRemote(obj,rev){const keep={};['tab','msg'].forEach(k=>{if(S[k]!==undefined)keep[k]=S[k]});S=Object.assign(obj,keep);if(!S.v2)S.v2=1;
+ CUR=JSON.stringify(S);CSIG=sig(S);try{localStorage.setItem(KEY,CUR);localStorage.setItem('mpl_rev',String(rev))}catch(x){}
+ const ae=document.activeElement;if(isD()||!ae||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))render()}
+FB.changed=()=>{gate();if(!FB.admin&&S.tab=='users')S.tab='setup';if($('#login').open)openLogin();const ae=document.activeElement;if(!ae||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))render();if(authed())loadLinks()};
+function vUsers(){const rows=[...FB.users].sort((a,b)=>((b.lastLogin&&b.lastLogin.seconds)||0)-((a.lastLogin&&a.lastLogin.seconds)||0));
+ const f=t=>t&&t.toDate?t.toDate().toLocaleString():'—';
+ return `<div class="card"><h2>Registered users (${rows.length})</h2><p class="mu">Sign-in is handled by Google, so passwords are never stored in this app. Switch on “Can edit” for people allowed to change auction data.</p>
+ <div class="wrap"><table><tr><th>Username</th><th>Gmail</th><th>Name</th><th>Signed up</th><th>Last login</th><th>Can edit</th></tr>
+ ${rows.map(u=>`<tr><td>${e(u.username||'(not set yet)')}</td><td>${e(u.email)}</td><td>${e(u.name)}</td><td>${f(u.createdAt)}</td><td>${f(u.lastLogin)}</td><td>${FB.adminEmails.includes(String(u.email||'').toLowerCase())?'Admin':`<input type="checkbox" data-uid="${e(u.id)}" ${u.canEdit?'checked':''} onchange="FB.setEdit(this.dataset.uid,this.checked)">`}</td></tr>`).join('')||'<tr><td colspan="6" class="mu">No users yet.</td></tr>'}</table></div></div>`}
+// Preview mode: viewing works, anything that adds or changes data opens the sign-in popup
+const VIEWOK=['openDisp(','togglePurse(','setPage(','setReveal('].flatMap(f=>['onclick','onchange'].map(k=>`[${k}^="${f}"]`)).join(',');
+function guard(ev){if(isD()||authed())return;const t=ev.target;if(!t.closest||!t.closest('#m'))return;
+ const c=t.closest('button,input,select,textarea,label,[onclick]');if(!c||c.matches(VIEWOK))return;
+ if(ev.type=='keydown'&&(ev.key=='Tab'||!(c.matches('input,textarea,select')||ev.key=='Enter'||ev.key==' ')))return;
+ ev.preventDefault();ev.stopImmediatePropagation();
+ if(ev.type=='focusin'){if(c.matches('input,textarea,select')){c.blur();openLogin()}}
+ else if(ev.type!='mousedown'){if(document.activeElement)document.activeElement.blur();openLogin()}}
+['mousedown','click','focusin','keydown','change','input','paste','drop'].forEach(k=>addEventListener(k,guard,true));
+const league=()=>S.league||'MPL Season 2';
+const college=()=>S.college??'B.M.S. College of Engineering';
+const dept=()=>S.dept??'Dept. of Management Studies';
+const collegeLine=()=>[college(),dept()].filter(Boolean).join(' · ');
+function setName(k,v){S[k]=v.trim();save();render()}
+const lgImg=(sz,st='')=>S.logo?`<img src="${S.logo}" alt="League logo" style="width:${sz};height:${sz};object-fit:cover;border-radius:50%;background:#fff;vertical-align:middle;flex:none;${st}">`:'';
+function brand(){document.title=league()+' Player Auction';$('header h1').innerHTML=(S.logo?lgImg('44px')+' ':'')+e(league()+' · Player Auction');$('header small').textContent=collegeLine()}
+const e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const n=v=>Number(v).toLocaleString('en-IN');
+const now=()=>new Date().toLocaleTimeString();
+const T=id=>S.teams.find(t=>t.id==id);
+const P=id=>S.players.find(p=>p.id==id);
+const sold=t=>S.players.filter(p=>p.status=='sold'&&p.team==t).sort((a,b)=>b.price-a.price);
+const spent=t=>sold(t).reduce((a,p)=>a+p.price,0);
+const keep=id=>{const t=T(id);return t?(+t.capPts||0)+(t.icons||[]).reduce((a,q)=>a+(+q.pts||0),0):0};
+const fixedList=t=>[t.captain&&{name:t.captain,tag:'Captain',pts:t.capPts},...(t.icons||[]).filter(q=>q.name).map(q=>({name:q.name,tag:'Icon player',pts:q.pts}))].filter(Boolean);
+const fixedN=id=>{const t=T(id);return t?fixedList(t).length:0};
+const squad=id=>sold(id).length+fixedN(id);
+const left=t=>S.cfg.purse-keep(t)-spent(t);
+const cur=()=>P(S.cur);
+const nextAmt=a=>a<S.cfg.slab?Math.min(a+S.cfg.inc,S.cfg.slab):a+S.cfg.inc2;
+const onStep=(base,amt)=>{let a=base;while(a<amt)a=nextAmt(a);return a===amt};
+const minBid=()=>S.bid?nextAmt(S.bid.amt):cur().base;
+function check(tid,amt){
+ const p=cur(),c=S.cfg,r=squad(tid);
+ if(r>=c.max)return 'Squad full ('+c.max+')';
+ if(S.bid&&S.bid.team==tid)return 'Already highest bidder';
+ if(amt<minBid())return 'Bid must be at least '+n(minBid());
+ if(!onStep(p.base,amt))return 'Bid must go up by '+n(c.inc)+' up to '+n(c.slab)+', then by '+n(c.inc2);
+ if(amt>left(tid))return 'Exceeds purse ('+n(left(tid))+' left)';
+ const need=Math.max(0,c.min-(r+1))*c.base;
+ if(left(tid)-amt<need)return 'Must keep '+n(need)+' for '+(c.min-r-1)+' more players';
+ return null}
+// Auction actions close purses, team reveal and team pages so the display shows the live action
+const live=()=>{S.tpage=null;S.reveal=null;S.showPurse=false};
+function bid(tid){
+  live();
+ const amt=+($('#amt')?.value)||minBid();const err=check(tid,amt);
+ if(err){S.msg='Invalid bid by '+T(tid).name+': '+err;render();return}
+ S.bid={team:tid,amt};(S.hist=S.hist||[]).push(S.bid);S.calls=0;S.msg='';save();render()}
+function drawNext(){
+  live();
+ const q=S.players.filter(p=>p.status=='pending');
+ if(!q.length){S.msg='No pending players.';render();return}
+ S.cur=q[0].id;S.bid=null;S.hist=[];S.tpage=null;S.reveal=null;S.calls=0;S.msg='';save();render()}
+function pick(id){live();S.cur=+id;S.bid=null;S.hist=[];S.tpage=null;S.reveal=null;S.calls=0;save();render()}
+function psMatch(q){q=String(q||'').trim().toLowerCase();return S.players.filter(x=>x.status=='pending'&&(!q||(x.name+' '+x.pid+' '+x.role).toLowerCase().includes(q)))}
+function psHtml(q){const m=psMatch(q);if(!m.length)return '<div class="mu" style="padding:6px">No waiting player matches.</div>';
+ return m.slice(0,30).map(x=>`<button class="btn o" style="display:flex;justify-content:space-between;width:100%;text-align:left;margin-bottom:4px" onclick="pick(${x.id})"><span>${x.pid} · ${e(x.name)}</span><span>${e(x.role)} · ${n(x.base)}</span></button>`).join('')+(m.length>30?`<div class="mu">${m.length-30} more. Keep typing to narrow down.</div>`:'')}
+function psKey(ev,inp){if(ev.key=='Enter'){const m=psMatch(inp.value);if(m.length)pick(m[0].id)}}
+function call(){if(S.bid&&S.calls<3){live();S.calls++;save();render()}}
+function sell(){
+  live();
+ const p=cur(),b=S.bid;p.status='sold';p.team=b.team;p.price=b.amt;p.round=S.round;
+ S.log.push({t:now(),type:'SOLD',pid:p.pid,name:p.name,team:T(b.team).name,price:b.amt,round:S.round,note:'Purse left '+n(left(b.team))});
+ S.last={type:'SOLD',pid:p.pid,name:p.name,role:p.role,photo:p.photo,team:b.team,price:b.amt,left:left(b.team),cnt:squad(b.team)};S.cur=null;S.bid=null;S.calls=0;S.msg='';save();render()}
+function unsold(){
+  live();
+ const p=cur();p.status='unsold';p.round=S.round;
+ S.log.push({t:now(),type:'UNSOLD',pid:p.pid,name:p.name,team:'-',price:0,round:S.round,note:'No bid'});
+ S.last={type:'UNSOLD',pid:p.pid,name:p.name,role:p.role,photo:p.photo};S.cur=null;S.bid=null;S.calls=0;save();render()}
+function undoBid(){if(!S.bid)return;live();
+ S.msg='Last bid by '+T(S.bid.team).name+' removed.';
+ S.hist.pop();S.bid=S.hist[S.hist.length-1]||null;S.calls=0;save();render()}
+function reopen(list){
+  const ids=new Set(list.map(p=>p.id));list.forEach(p=>{p.status='pending';if(S.last&&S.last.pid==p.pid)S.last=null});
+  S.players=[...S.players.filter(p=>!ids.has(p.id)),...list]}
+function recall(){
+  const u=S.players.filter(p=>p.status=='unsold');if(!u.length)return;
+  const newRound=!S.cur&&!S.players.some(p=>p.status=='pending');if(newRound)S.round++;
+  reopen(u);
+  S.log.push({t:now(),type:'AUDIT',pid:'',name:newRound?'Recall round '+S.round:'Unsold players returned',team:'',price:0,round:S.round,note:u.length+' unsold players returned to pool'});
+  S.msg=u.length+' unsold players returned to the pool.';save();render()}
+function returnOne(id){
+  const p=P(id);if(!p||p.status!='unsold')return;reopen([p]);
+  S.log.push({t:now(),type:'AUDIT',pid:p.pid,name:p.name,team:'',price:0,round:S.round,note:'Unsold player returned to pool'});
+  S.msg=p.name+' returned to the pool.';save();render()}
+function unsoldBox(){
+  const u=S.players.filter(p=>p.status=='unsold');if(!u.length)return '';
+  return `<div class="card" style="margin-top:12px"><div class="row"><h2 style="flex:1;margin:0">Unsold players (${u.length})</h2><button class="btn g" onclick="recall()">Return all to pool</button></div><div style="max-height:260px;overflow-y:auto;margin-top:8px">${u.map(p=>`<div class="row" style="justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--bd)"><span>${imgTag(p.photo,28)} ${p.pid} · ${e(p.name)} <span class="mu">${e(p.role)} · ${n(p.base)}</span></span><button class="btn o" style="padding:3px 10px" onclick="returnOne(${p.id})">Return to pool</button></div>`).join('')}</div></div>`}
+function undoSale(i){
+ const l=S.log[i],p=S.players.find(x=>x.pid==l.pid);if(!p||p.status!='sold')return;
+ if(!confirm('Reverse sale of '+p.name+'? This adds an audit note.'))return;
+ S.log.push({t:now(),type:'AUDIT',pid:p.pid,name:p.name,team:l.team,price:l.price,round:S.round,note:'Sale reversed, player returned to pool'});
+ p.status='pending';p.team=null;p.price=null;save();render()}
+const ROLES=['Batter','Bowler','All-rounder','Wicketkeeper'];
+let DR='Batter';
+const roleOpts=sel=>ROLES.map(r=>`<option ${r==sel?'selected':''}>${r}</option>`).join('');
+const normRole=r=>{const m=ROLES.find(x=>x.toLowerCase()==String(r||'').toLowerCase().replace(/[\s_]+/g,'-').replace('wicket-keeper','wicketkeeper').replace('allrounder','all-rounder'));return m||(r||'')};
+function pushPlayer(nm,role,bp,pr){
+ const k=Math.max(0,...S.players.map(x=>x.id))+1;
+ S.players.push({id:k,pid:'MPL-'+String(k).padStart(3,'0'),name:nm,role:normRole(role)||DR,base:+bp||S.cfg.base,status:'pending',team:null,price:null,round:1,photoRef:pr&&!/^https?:/i.test(pr)?pr:'',photoLink:webLink(pr)})}
+let IMSG='';
+const webLink=s=>{const m=String(s||'').match(/https?:\/\/[^\s"'<>,;()]+|(?:drive|docs)\.google\.com\/[^\s"'<>,;()]+/i);if(!m)return '';try{return new URL(/^http/i.test(m[0])?m[0]:'https://'+m[0]).href}catch(x){return ''}};
+const driveId=u=>{if(!/^https?:\/\/(drive|docs|lh3)\.(google|googleusercontent)\.com\//i.test(u))return '';const m=u.match(/\/d\/([\w-]{10,})/)||u.match(/[?&]id=([\w-]{10,})/);return m?m[1]:''};
+const loadImg=(url,cors)=>new Promise(res=>{const im=new Image();if(cors)im.crossOrigin='anonymous';im.referrerPolicy='no-referrer';const t=setTimeout(()=>done(null),15000);const done=v=>{clearTimeout(t);im.onload=im.onerror=null;res(v)};im.onload=()=>done(im.naturalWidth?im:null);im.onerror=()=>done(null);im.src=url});
+const shrink=im=>{try{const k=Math.min(1,360/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)}catch(x){return null}};
+async function fetchPhoto(link){
+  const id=driveId(link),urls=id?['https://lh3.googleusercontent.com/d/'+id+'=w600','https://drive.google.com/thumbnail?id='+id+'&sz=w600']:[link];
+  for(const u of urls){const im=await loadImg(u,true),d=im&&shrink(im);if(d)return d}
+  for(const u of urls){if(await loadImg(u,false))return u}
+  return null}
+let LOADING=false,AGAIN=false;
+const waiting=()=>S.players.filter(p=>p.photoLink&&!p.photo);
+async function loadLinks(){
+  if(LOADING){AGAIN=true;return}
+  const q=waiting().map(p=>({id:p.id,link:p.photoLink}));if(!q.length)return;
+  LOADING=true;const total=q.length,got=[],fail=[];let done=0;
+  const note=t=>{IMSG=t;const m=$('#imsg');if(m)m.textContent=t};
+  note('Loading photos from links: 0 of '+total+'...');
+  const worker=async()=>{while(q.length){const j=q.shift(),d=await fetchPhoto(j.link),p=P(j.id);done++;
+    if(p&&p.photoLink==j.link){if(d){if(!p.photo){p.photo=d;got.push({...j,d})}}else fail.push(p.name)}
+    note('Loading photos from links: '+done+' of '+total+'...')}};
+  await Promise.all([worker(),worker(),worker()]);
+  const patch=x=>{const o=JSON.parse(x);got.forEach(g=>{const p=o.players.find(p=>p.id==g.id&&p.photoLink==g.link);if(p&&!p.photo)p.photo=g.d});return JSON.stringify(o)};
+  UNDO=UNDO.map(patch);REDO=REDO.map(patch);
+  got.forEach(g=>{const p=P(g.id);if(p&&p.photoLink==g.link)p.photo=g.d;if(p&&S.last&&S.last.pid==p.pid)S.last.photo=g.d});
+  CSIG=sig(S);save();LOADING=false;
+  IMSG='Loaded '+got.length+' of '+total+' photos from links.'+(fail.length?' Could not load: '+fail.slice(0,8).join(', ')+(fail.length>8?' and '+(fail.length-8)+' more':'')+'. In Drive, set sharing to "Anyone with the link", then press Retry.':'');
+  if(!/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName))render();else note(IMSG);
+  if(AGAIN){AGAIN=false;loadLinks()}}
+const pk=s=>String(s||'').split('?')[0].split('/').pop().replace(/\.[a-z0-9]{2,4}$/i,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function parseTable(t){
+ const d=(t.split('\n')[0]||'').includes('\t')?'\t':',',rows=[];let r=[],c='',q=false;
+ for(let i=0;i<t.length;i++){const ch=t[i];
+  if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}
+  else if(ch=='"'&&c==='')q=true;
+  else if(ch==d){r.push(c);c=''}
+  else if(ch=='\n'){r.push(c);rows.push(r);r=[];c=''}
+  else if(ch!='\r')c+=ch}
+ if(c!==''||r.length){r.push(c);rows.push(r)}
+ return rows}
+function impText(t,imgs){
+ const rows=(Array.isArray(t)?t:parseTable(String(t).replace(/^\uFEFF/,''))).map((r,i)=>(r.idx=i,r)).filter(r=>r.some(x=>String(x).trim()));
+ if(!rows.length){IMSG='No rows found. Copy the cells from Google Sheets, or choose the downloaded CSV.';render();return}
+ const h=rows[0].map(x=>x.toLowerCase().replace(/[^a-z]/g,''));
+ const find=a=>h.findIndex(x=>a.some(y=>x.includes(y)));
+ let ni=h.findIndex(x=>(x.includes('name')||x.includes('player'))&&!/photo|image|pic|file/.test(x)),ri=1,bi=2,pi=3;
+ if(ni>=0){ri=find(['role','type','category','skill','position']);bi=find(['base','price','point']);pi=find(['photo','image','picture','pic','drive','file']);if(pi==ni)pi=-1;rows.shift()}else ni=0;
+  let add=0,skip=0,upd=0,links=0;
+  rows.forEach(r=>{const nm=(r[ni]||'').trim();if(!nm)return;
+   let ph=String(r[pi]||'').trim();
+   if(!webLink(ph)){const alt=r.map(x=>webLink(x)).find(u=>u&&driveId(u));if(alt)ph=alt}
+   const link=webLink(ph),img=imgs&&imgs[r.idx];
+   const old=S.players.find(p=>p.name.toLowerCase()==nm.toLowerCase());
+   if(old){let ch=false;if(img&&!old.photo){old.photo=img;ch=true}
+    if(link&&link!=old.photoLink){old.photoLink=link;if(!img)delete old.photo;ch=true}
+    if(ch){upd++;if(link&&!old.photo)links++}else skip++;return}
+   pushPlayer(nm,(r[ri]||'').trim(),String(r[bi]||'').replace(/[^0-9.]/g,''),ph);const p=S.players[S.players.length-1];if(img)p.photo=img;else if(link)links++;add++});
+  IMSG='Imported '+add+' players'+(upd?', updated photos for '+upd:'')+(skip?', skipped '+skip+' already in the list':'')+'.'+(links?'':' You can also add photo files below.');
+  save();render();loadLinks()}
+// Cells can hide a link behind text (hyperlink, Drive chip, HYPERLINK or IMAGE formula)
+function revealLinks(ws,rows){if(!ws['!ref'])return;const rg=XLSX.utils.decode_range(ws['!ref']);
+  rows.forEach((r,i)=>r.forEach((v,j)=>{const c=ws[XLSX.utils.encode_cell({r:rg.s.r+i,c:rg.s.c+j})];if(!c||webLink(v))return;
+   const u=webLink(c.l&&c.l.Target)||webLink(c.f);if(u)r[j]=u}))}
+async function xlImgs(ab){const out={};try{const z=await JSZip.loadAsync(ab);const rd=async p=>{const f=z.file(p);return f?f.async('string'):null};
+ const rl=await rd('xl/worksheets/_rels/sheet1.xml.rels'),m=rl&&rl.match(/Target="([^"]*drawings\/drawing\d+\.xml)"/);
+ const dp=m?'xl/'+m[1].replace(/^(\.\.\/)+/,''):'xl/drawings/drawing1.xml',dx=await rd(dp);if(!dx)return out;
+ const dr=await rd(dp.replace('drawings/','drawings/_rels/')+'.rels'),map={};
+ (dr||'').replace(/<Relationship [^>]*>/g,t=>{const i=(t.match(/Id="([^"]+)"/)||[])[1],g=(t.match(/Target="([^"]+)"/)||[])[1];if(i&&g)map[i]='xl/'+g.replace(/^(\.\.\/)+/,'');return t});
+ const an=dx.match(/<xdr:(twoCellAnchor|oneCellAnchor)[\s\S]*?<\/xdr:\1>/g)||[];
+ for(const a of an){const row=+((a.match(/<xdr:from>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/)||[])[1]),rid=(a.match(/r:embed="([^"]+)"/)||[])[1];
+  if(isNaN(row)||!rid||!map[rid]||out[row])continue;const f=z.file(map[rid]);if(!f)continue;
+  const ext=map[rid].split('.').pop().toLowerCase().replace('jpg','jpeg');out[row]=await readPhoto(new Blob([await f.async('uint8array')],{type:'image/'+ext}))}
+}catch(x){}return out}
+async function impFile(inp){const f=inp.files[0];if(!f)return;inp.value='';
+ if(/\.(xlsx|xlsm|xls)$/i.test(f.name)){
+  if(!window.XLSX){IMSG='The Excel reader did not load. Check your connection or use a CSV file.';render();return}
+  try{const ab=await f.arrayBuffer(),wb=XLSX.read(ab,{type:'array'}),ws=wb.Sheets[wb.SheetNames[0]],rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});revealLinks(ws,rows);
+   const imgs=window.JSZip&&!/\.xls$/i.test(f.name)?await xlImgs(ab):{};impText(rows,imgs)}catch(x){IMSG='Could not read that Excel file.';render()}
+ }else impText(await f.text())}
+function impPaste(){impText($('#sh').value)}
+const readPhoto=f=>new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const k=Math.min(1,360/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8))};im.src=r.result};r.readAsDataURL(f)});
+async function impPhotos(inp){
+ const fs=[...inp.files];if(!fs.length)return;let ok=0;const miss=[];
+ for(const f of fs){const k=pk(f.name);
+  const ps=S.players.filter(p=>(p.photoRef&&pk(p.photoRef)==k)||pk(p.name)==k);
+  if(!ps.length){miss.push(f.name);continue}
+  try{const d=await readPhoto(f);ps.forEach(p=>p.photo=d);ok++}catch(x){miss.push(f.name)}}
+ inp.value='';
+ IMSG='Matched '+ok+' of '+fs.length+' photos.'+(miss.length?' No match for: '+miss.slice(0,8).join(', ')+(miss.length>8?'...':''):'');
+ save();render()}
+function addPlayers(){
+ const lines=$('#pl').value.split('\n').map(s=>s.trim()).filter(Boolean);
+ lines.forEach(l=>{const [nm,role,bp]=l.split(',').map(s=>s.trim());pushPlayer(nm,role,bp)});
+ save();render()}
+function addOne(){
+ const nm=$('#qn').value.trim();if(!nm){$('#qn').focus();return}
+ pushPlayer(nm,$('#qr').value,$('#qb').value);
+ save();render();const q=$('#qn');if(q)q.focus()}
+function setRole(id,v){const p=P(id);if(!p)return;p.role=v;save();render()}
+function shuffle(){
+ const pend=S.players.filter(p=>p.status=='pending');
+ for(let i=pend.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pend[i],pend[j]]=[pend[j],pend[i]]}
+ const rest=S.players.filter(p=>p.status!='pending');S.players=[...rest,...pend];save();render()}
+function delPlayer(id){const p=P(id);if(!p)return;
+ if(!confirm('Remove '+p.name+(p.status=='sold'?'? This sale will be cancelled and the team purse restored.':'?')))return;
+ if(p.status=='sold')S.log.push({t:now(),type:'AUDIT',pid:p.pid,name:p.name,team:T(p.team)?T(p.team).name:'',price:p.price,round:S.round,note:'Player removed, sale cancelled'});
+ if(S.cur==id){S.cur=null;S.bid=null;S.hist=[];S.calls=0}
+ if(S.last&&S.last.pid==p.pid)S.last=null;
+ S.players=S.players.filter(x=>x.id!=id);save();render()}
+function setCfg(){['purse','min','max','base','inc','slab','inc2'].forEach(k=>S.cfg[k]=+$('#c_'+k).value||S.cfg[k]);save();render()}
+function setTeam(i,k,v){T(i)[k]=v;save()}
+function addTeam(){const i=Math.max(0,...S.teams.map(t=>t.id))+1;S.teams.push({id:i,name:'Team '+i,owners:'',manager:'',captain:''});save();render()}
+function delTeam(i){if(sold(i).length){alert('This team already has players. Reverse its sales in the Ledger first.');return}if(S.teams.length<=2){alert('At least 2 teams are needed.');return}S.teams=S.teams.filter(t=>t.id!=i);save();render()}
+function resetAll(){if(confirm('Erase everything and start over?')){S=def();save();render()}}
+function csv(){
+ const rows=[['Player ID','Name','Role','Base','Status','Team','Price','Round']];
+ S.players.forEach(p=>rows.push([p.pid,p.name,p.role,p.base,p.status,p.team?T(p.team).name:'',p.price??'',p.round]));
+ const b=new Blob([rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n')],{type:'text/csv'});
+ saveFile('mpl-auction-results.csv',b)}
+function dl(name,rows){const b=new Blob(['\ufeff'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n')],{type:'text/csv'});saveFile(name,b)}
+function teamsCsv(id){
+ const list=id?[T(id)]:S.teams;
+ const r=[['TEAM SUMMARY'],['Team','Owners','Manager','Captain','Squad size','Captain & icon points','Auction spend','Purse left']];
+ list.forEach(t=>r.push([t.name,t.owners,t.manager,t.captain,squad(t.id),keep(t.id),spent(t.id),left(t.id)]));
+ r.push([],['PLAYERS BY TEAM'],['Team','Player ID','Player','Role','Base price','Sold price']);
+ list.forEach(t=>{sold(t.id).forEach(p=>r.push([t.name,p.pid,p.name,p.role,p.base,p.price]));r.push([t.name,'','TOTAL','','',spent(t.id)],[])});
+ const u=id?[]:S.players.filter(p=>p.status!='sold');
+ if(u.length){r.push(['UNSOLD / PENDING PLAYERS'],['Player ID','Player','Role','Base price','Status']);u.forEach(p=>r.push([p.pid,p.name,p.role,p.base,p.status]))}
+ dl(id?'mpl-'+slug(T(id).name)+'-report.csv':'mpl-teams-summary.csv',r)}
+async function saveFile(name,data){
+ let d=null;
+ try{if(window.claude&&window.claude.use)d=await window.claude.use('downloads')}catch(x){}
+ if(d){try{await d.save({filename:name,data});return}catch(x){if(x&&x.code=='declined')return}}
+ try{const u=URL.createObjectURL(data),k=document.createElement('a');k.href=u;k.download=name;document.body.appendChild(k);k.click();k.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+ catch(x){alert('Could not save the file: '+((x&&x.message)||x))}}
+const slug=s=>String(s).trim().replace(/[^\p{L}\p{M}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'team';
+function zipStore(files){
+ const te=new TextEncoder(),tbl=new Uint32Array(256);
+ for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;tbl[i]=c>>>0}
+ const crc=d=>{let c=0xFFFFFFFF;for(let i=0;i<d.length;i++)c=tbl[(c^d[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+ const parts=[],cen=[];let off=0;
+ files.forEach(f=>{const nm=te.encode(f.name),d=te.encode(f.data),c=crc(d);
+  const lh=new Uint8Array(30+nm.length),v=new DataView(lh.buffer);
+  v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x0800,true);v.setUint16(12,33,true);
+  v.setUint32(14,c,true);v.setUint32(18,d.length,true);v.setUint32(22,d.length,true);v.setUint16(26,nm.length,true);lh.set(nm,30);
+  const ch=new Uint8Array(46+nm.length),w=new DataView(ch.buffer);
+  w.setUint32(0,0x02014b50,true);w.setUint16(4,20,true);w.setUint16(6,20,true);w.setUint16(8,0x0800,true);w.setUint16(14,33,true);
+  w.setUint32(16,c,true);w.setUint32(20,d.length,true);w.setUint32(24,d.length,true);w.setUint16(28,nm.length,true);w.setUint32(42,off,true);ch.set(nm,46);
+  parts.push(lh,d);cen.push(ch);off+=lh.length+d.length});
+ const cs=cen.reduce((a,x)=>a+x.length,0),end=new Uint8Array(22),z=new DataView(end.buffer);
+ z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,cs,true);z.setUint32(16,off,true);
+ return new Blob([...parts,...cen,end],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
+function teamsDocx(id){
+ const list=id?[T(id)]:S.teams;
+ const x=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const p=(t,o={})=>`<w:p><w:pPr>${o.pb?'<w:pageBreakBefore/>':''}<w:spacing w:before="${o.bf||0}" w:after="${o.af??80}"/>${o.ind?'<w:ind w:left="'+o.ind+'"/>':''}</w:pPr><w:r><w:rPr>${o.b?'<w:b/>':''}<w:sz w:val="${o.sz||24}"/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r></w:p>`;
+ let b=p(league()+' - Player Auction',{b:1,sz:40,af:120})+(collegeLine()?p(collegeLine(),{sz:22}):'')+p((id?'Team report':'Teams summary')+': players bought and amount spent',{sz:24,af:0});
+ list.forEach((t,i)=>{
+  const ps=sold(t.id);
+  b+=p(t.name,{b:1,sz:36,pb:!id,af:120});
+  const info=[t.owners&&'Owners: '+t.owners,t.manager&&'Manager: '+t.manager,t.analyst&&'Analyst: '+t.analyst,t.captain&&'Captain: '+t.captain,(t.icons||[]).some(q=>q.name)&&'Icon players: '+(t.icons||[]).filter(q=>q.name).map(q=>q.name).join(', ')].filter(Boolean).join('   |   ');
+  if(info)b+=p(info,{sz:22,af:160});
+  b+=p('Squad: '+squad(t.id)+' of '+S.cfg.max+' (captain + icon players + '+ps.length+' auctioned)',{b:1})+p('Captain and icon player points: '+n(keep(t.id))+' points',{b:1})+p('Total spent: '+n(spent(t.id))+' points',{b:1})+p('Purse left: '+n(left(t.id))+' of '+n(S.cfg.purse)+' points',{b:1,af:200});
+  b+=p('Player list',{b:1,sz:28,bf:120,af:100});
+  fixedList(t).forEach(q=>{b+=p('-  '+q.name+'  ('+q.tag+')  -  '+n(q.pts||0)+' points',{ind:360})});
+  if(!ps.length)b+=p('No players bought yet.',{ind:360});
+  ps.forEach((q,k)=>b+=p((k+1)+'. '+q.name+'  ('+q.role+')  -  '+n(q.price)+' points',{ind:360}));
+  b+=p('Total spent: '+n(spent(t.id))+' points',{b:1,bf:160})});
+ const u=id?[]:S.players.filter(q=>q.status!='sold');
+ if(u.length){b+=p('Unsold / pending players',{b:1,sz:36,pb:1,af:120});u.forEach((q,k)=>b+=p((k+1)+'. '+q.name+'  ('+q.role+')  -  base '+n(q.base)+'  -  '+q.status,{ind:360}))}
+ const W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+ const files=[
+ {name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+ {name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+ {name:'word/document.xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document '+W+'><w:body>'+b+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>'}];
+ saveFile(id?'mpl-'+slug(T(id).name)+'-report.docx':'mpl-teams-summary.docx',zipStore(files))}
+function setIcon(id,ix,k,v){const t=T(id);t.icons=t.icons||[{},{}];t.icons[ix][k]=v;save()}
+function confetti(){const c=['#ffd166','#ff6b81','#3ccf9d','#6aa5ee','#fff'];for(let i=0;i<70;i++){const d=document.createElement('i');d.className='cf';d.style.left=Math.random()*100+'vw';d.style.background=c[i%5];d.style.animationDuration=(2+Math.random()*2.5)+'s';d.style.animationDelay=Math.random()*.8+'s';document.body.appendChild(d);setTimeout(()=>d.remove(),5800)}}
+function setPage(id){S.tpage=S.tpage==id?null:id;if(S.tpage){S.reveal=null;S.showPurse=false}save();render()}
+function setReveal(v){S.reveal=v?+v:null;if(v)S.tpage=null;save();render()}
+function setPts(id,k,v){const t=T(id),x=Math.max(0,+v||0);if(k=='cap')t.capPts=x;else{t.icons=t.icons||[{},{}];t.icons[+k.slice(2)].pts=x}if(keep(id)>S.cfg.purse)alert('Captain and icon player points are more than the purse.');save();render()}
+function teamExtras(t){const ic=t.icons||[{},{}];
+ const up=(k,has)=>`<label class="btn o" style="padding:2px 8px;font-size:12px">${has?'Change photo':'Add photo'}<input type="file" accept="image/*" hidden onchange="upImg(this,'${k}',${t.id})"></label>`;
+ return `<div class="row" style="margin-top:6px"><b>Owners</b> ${imgTag(t.ownerPhoto,36)} ${up('own',t.ownerPhoto)} <b>Captain</b> ${imgTag(t.capPhoto,36)} ${up('cap',t.capPhoto)} <input type="number" min="0" placeholder="Captain points" value="${t.capPts||''}" onchange="setPts(${t.id},'cap',this.value)" style="width:130px"></div><div class="row" style="margin-top:6px"><b>Manager</b> ${imgTag(t.mgrPhoto,36)} ${up('mgr',t.mgrPhoto)} <b>Analyst</b> ${imgTag(t.anaPhoto,36)} ${up('ana',t.anaPhoto)}</div>`+
+ [0,1].map(i=>`<div class="row" style="margin-top:6px"><b>Icon player ${i+1}</b><input placeholder="Name" value="${e(ic[i].name||'')}" onchange="setIcon(${t.id},${i},'name',this.value)" style="flex:1 1 120px">${imgTag(ic[i].photo,36)} ${up('ic'+i,ic[i].photo)} <input type="number" min="0" placeholder="Points" value="${ic[i].pts||''}" onchange="setPts(${t.id},'ic${i}',this.value)" style="width:100px"></div>`).join('')+`<div class="mu" style="margin-top:6px">Captain + icon points deducted: <b>${n(keep(t.id))}</b> · Purse left for auction: <b>${n(S.cfg.purse-keep(t.id))}</b></div>`}
+function togglePurse(){S.showPurse=!S.showPurse;if(S.showPurse)S.tpage=null;save();render()}
+function tab(t){S.tab=t;if(t=='auction'){live();save()}render()}
+function isD(){return location.hash=='#display'}
+function openDisp(){window.open(location.href.split('#')[0]+'#display','mpl_display','width=1280,height=720')}
+function imgTag(src,sz){return src?`<img src="${src}" alt="" style="width:${sz}px;height:${sz}px;object-fit:cover;border-radius:6px;vertical-align:middle">`:''}
+function upImg(inp,kind,id){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const png=kind=='t'||kind=='lg',m=png?240:360,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);const d=png?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.8);if(kind=='lg')S.logo=d;else if(kind=='p')P(id).photo=d;else{const t=T(id);if(kind=='t')t.logo=d;else if(kind=='cap')t.capPhoto=d;else if(kind=='own')t.ownerPhoto=d;else if(kind=='mgr')t.mgrPhoto=d;else if(kind=='ana')t.anaPhoto=d;else{t.icons=t.icons||[{},{}];t.icons[+kind[2]].photo=d}}save();render()};im.src=r.result};r.readAsDataURL(f)}
+function vDisplay(){
+ const p=cur(),l=S.last;
+ if(S.tpage&&T(S.tpage)){const t=T(S.tpage),ic=t.icons||[{},{}],ps=sold(t.id);
+  const ini=nm=>e((nm||'?').split(' ').map(w=>w[0]).join('').slice(0,2));
+  const cd=(ph,nm,lb)=>`<div class="rc">${ph?`<img src="${ph}" alt="">`:`<div class="rini">${ini(nm)}</div>`}<b>${e(nm||'')}</b><span>${lb}</span></div>`;
+  const staff=[[t.ownerPhoto,t.owners,'Owners'],[t.mgrPhoto,t.manager,'Manager'],[t.anaPhoto,t.analyst,'Analyst'],[t.capPhoto,t.captain,'Captain'+(t.capPts?' · '+n(t.capPts):'')],[ic[0].photo,ic[0].name,'Icon player'+(ic[0].pts?' · '+n(ic[0].pts):'')],[ic[1].photo,ic[1].name,'Icon player'+(ic[1].pts?' · '+n(ic[1].pts):'')]].filter(q=>q[0]||q[1]);
+  return `<div class="tp"><div class="tph">${t.logo?`<img src="${t.logo}" alt="">`:''}<div><div class="dn">${e(t.name)}</div><div class="dsm">Squad ${squad(t.id)}/${S.cfg.max} · Captain & icons ${n(keep(t.id))} · Auction spend ${n(spent(t.id))} · Purse left ${n(left(t.id))}</div></div></div><div class="tpp s">${staff.map(q=>cd(q[0],q[1],q[2])).join('')}</div><div class="dsm">Auctioned players</div><div class="tpp">${ps.map(q=>`<div class="rc">${q.photo?`<img src="${q.photo}" alt="">`:`<div class="rini">${ini(q.name)}</div>`}<b>${e(q.name)}</b><span>${q.role} · ${n(q.price)}</span></div>`).join('')||'<div class="dsm">No players bought yet.</div>'}</div></div>`}
+ if(S.reveal&&T(S.reveal)){const t=T(S.reveal),ic=t.icons||[{},{}];
+  const card=(ph,nm,lb)=>`<div class="rc">${ph?`<img src="${ph}" alt="">`:`<div class="rini">${e((nm||'?').split(' ').map(w=>w[0]).join('').slice(0,2))}</div>`}<b>${e(nm||'')}</b><span>${lb}</span></div>`;
+  const cards=[];
+  if(t.owners||t.ownerPhoto)cards.push(card(t.ownerPhoto,t.owners,'Owners'));
+  if(t.manager||t.mgrPhoto)cards.push(card(t.mgrPhoto,t.manager,'Manager'));if(t.analyst||t.anaPhoto)cards.push(card(t.anaPhoto,t.analyst,'Analyst'));if(t.captain||t.capPhoto)cards.push(card(t.capPhoto,t.captain,'Captain'));
+  ic.forEach(q=>{if(q.name||q.photo)cards.push(card(q.photo,q.name,'Icon player'))});
+  return `<div class="ds" style="flex-direction:column">${t.logo?`<img class="rl" src="${t.logo}" alt="">`:''}<div class="dn" style="text-align:center">${e(t.name)}</div><div class="rrow">${cards.join('')}</div>${sold(t.id).length?`<div class="dsm" style="margin-top:3vh">Auctioned players (${sold(t.id).length})</div><div class="rrow" style="margin-top:0">${sold(t.id).map(q=>card(q.photo,q.name,e(q.role)+' · '+n(q.price))).join('')}</div>`:''}</div>`}
+ if(S.showPurse)return `<div class="ds" style="flex-direction:column">${lgImg('100px')}<div class="dn">Team purses</div><div class="dteams">${S.teams.map(t=>`<div style="min-width:260px;font-size:22px">${imgTag(t.logo,90)}<br><b>${e(t.name)}</b><span class="dbid" style="display:block;font-size:clamp(34px,5vw,64px);margin-top:6px">${n(left(t.id))}</span>Squad ${squad(t.id)}/${S.cfg.max} · Spent ${n(spent(t.id))}</div>`).join('')}</div></div>`;
+ const tm=id=>{const t=T(id);return imgTag(t.logo,64)+' '+e(t.name)};
+ const ph=q=>q.photo?`<img class="dph" src="${q.photo}" alt="">`:`<div class="dph ini">${e(q.name.split(' ').map(w=>w[0]).join('').slice(0,2))}</div>`;
+ if(p){const b=S.bid;return `<div class="ds">${ph(p)}<div class="dt"><div class="dsm">${p.pid} · ${p.role}</div><div class="dn">${e(p.name)}</div><div class="dsm">Base price ${n(p.base)}</div><div class="dbid">${n(b?b.amt:p.base)}</div><div class="dlead">${b?tm(b.team):'Waiting for first bid'}</div><div class="dcalls">${['','Going once','Going twice','Final call'][S.calls]}</div></div></div>`}
+ if(l&&l.type=='SOLD')return `<div class="ds">${ph(l)}<div class="dt"><div class="dsold">SOLD</div><div class="dn">${e(l.name)}</div><div class="dsm">${l.pid} · ${l.role}</div><div class="dlead">${tm(l.team)}</div><div class="dbid">${n(l.price)}</div><div class="dsm">Purse left ${n(l.left)} · Squad ${l.cnt}/${S.cfg.max}</div></div></div>`;
+ if(l)return `<div class="ds">${ph(l)}<div class="dt"><div class="dsold u">UNSOLD</div><div class="dn">${e(l.name)}</div><div class="dsm">${l.pid} · ${l.role}</div></div></div>`;
+ return `<div class="ds" style="flex-direction:column">${lgImg('min(30vh,260px)')}<div class="dn">${e(league())}</div><div class="dsm">Player Auction</div>${collegeLine()?`<div class="dsm">${e(collegeLine())}</div>`:''}<div class="dteams">${S.teams.map(t=>`<div>${imgTag(t.logo,72)}<br><b>${e(t.name)}</b><br>Purse ${n(left(t.id))}</div>`).join('')}</div></div>`}
+
+function vSetup(){const c=S.cfg;
+ return `<div class="grid"><div class="card"><h2>League and college</h2>
+ ${[['league','League name',league()],['college','College name',college()],['dept','Department',dept()]].map(([k,l,v])=>`<label style="display:block;margin-bottom:8px">${l}<br><input value="${e(v)}" onchange="setName('${k}',this.value)" style="width:100%"></label>`).join('')}
+ <div class="row">${lgImg('72px')}<label class="btn o">${S.logo?'Change league logo':'Add league logo'}<input type="file" accept="image/*" hidden onchange="upImg(this,'lg')"></label>${S.logo?'<button class="btn o" onclick="delete S.logo;save();render()">Remove logo</button>':''}</div>
+ <p class="mu">Changes save when you press Enter or click outside the box.</p></div>
+ <div class="card"><h2>Auction rules</h2><div class="grid" style="grid-template-columns:1fr 1fr">
+ ${[['purse','Purse per team'],['min','Min squad'],['max','Max squad'],['base','Default base price'],['inc','Bid increment (first stage)'],['slab','Increment changes at'],['inc2','Bid increment after that']].map(([k,l])=>`<label>${l}<br><input id="c_${k}" type="number" value="${c[k]}" style="width:100%"></label>`).join('')}</div>
+ <p class="row"><button class="btn" onclick="setCfg()">Save rules</button></p>
+ <p class="mu">Purse changes apply to all teams equally. Reserve rule: a team must keep enough points to fill its minimum squad at the default base price.</p></div>
+ <div class="card"><h2>Teams (3 members each: 2 owners, 1 manager)</h2>
+ ${S.teams.map(t=>`<div class="tb" style="margin-bottom:8px"><input value="${e(t.name)}" onchange="setTeam(${t.id},'name',this.value)" style="width:100%;font-weight:700" aria-label="Team name">
+ <div class="row" style="margin-top:4px"><input placeholder="Owners" value="${e(t.owners)}" onchange="setTeam(${t.id},'owners',this.value)" style="flex:1 1 140px"><input placeholder="Manager" value="${e(t.manager)}" onchange="setTeam(${t.id},'manager',this.value)" style="flex:1 1 100px"><input placeholder="Analyst" value="${e(t.analyst||'')}" onchange="setTeam(${t.id},'analyst',this.value)" style="flex:1 1 100px"><input placeholder="Captain" value="${e(t.captain)}" onchange="setTeam(${t.id},'captain',this.value)" style="flex:1 1 100px">${imgTag(t.logo,36)}<label class="btn o">${t.logo?'Change logo':'Add logo'}<input type="file" accept="image/*" hidden onchange="upImg(this,'t',${t.id})"></label><button class="btn o" onclick="delTeam(${t.id})">Remove team</button></div>${teamExtras(t)}</div>`).join('')}
+ <button class="btn o" onclick="addTeam()">Add team</button></div>
+ <div class="card"><h2>Players</h2><h3 style="margin:4px 0">Add one player</h3>
+ <div class="row" style="margin-bottom:12px"><input id="qn" placeholder="Player name" aria-label="Player name" style="flex:1 1 160px" onkeydown="if(event.key=='Enter')addOne()"><select id="qr" aria-label="Role">${roleOpts(DR)}</select><input id="qb" type="number" placeholder="Base (${c.base})" aria-label="Base price" style="width:110px" onkeydown="if(event.key=='Enter')addOne()"><button class="btn" onclick="addOne()">Add player</button></div>
+ <h3 style="margin:4px 0">Import from Google Sheet</h3>
+ <p class="mu">Sheet columns: Name, Role, Base price, Photo (headers are detected automatically; Role, Base and Photo are optional). In Google Sheets use File, Download, Microsoft Excel (.xlsx) and choose it here: photos placed over the cells in the Photo column are picked up automatically, row by row. <b>Google Drive links</b> in the Photo column are loaded automatically (Excel, CSV or pasted cells). Share each photo, or the folder holding them, as "Anyone with the link". Importing the same sheet again adds photos to players already in the list. A CSV file or pasted cells also work for names, roles and prices. For photos, select all the photo files together; each is matched to a player by file name (the Photo cell value, or the player's name).</p>
+ <div class="row"><label class="btn o">Choose Excel or CSV sheet<input type="file" accept=".xlsx,.xlsm,.xls,.csv,.tsv,text/csv,text/plain" hidden onchange="impFile(this)"></label><label class="btn o">Add photo files (select many)<input type="file" accept="image/*" multiple hidden onchange="impPhotos(this)"></label></div>
+ <textarea id="sh" placeholder="Or paste cells copied from Google Sheets here" style="min-height:70px;margin-top:8px"></textarea>
+ <div class="row" style="margin-bottom:6px"><button class="btn" onclick="impPaste()">Import pasted rows</button></div>
+ <div class="msg" id="imsg" role="status">${e(IMSG)}</div>${waiting().length?`<p><button class="btn o" onclick="loadLinks()">Retry photos from links (${waiting().length})</button></p>`:''}
+ <h3 style="margin:12px 0 4px">Add many players</h3>
+ <p class="mu">One per line: Name, Role, Base price (role and price optional). Roles: Batter, Bowler, All-rounder, Wicketkeeper.</p>
+ <label class="mu">Role for lines without a role: <select onchange="DR=this.value" aria-label="Default role">${roleOpts(DR)}</select></label>
+ <textarea id="pl" placeholder="Rahul Sharma, Batter, 2000&#10;Aman Verma, Bowler"></textarea>
+ <div class="row"><button class="btn" onclick="addPlayers()">Add players</button><button class="btn o" onclick="shuffle()">Random draw order</button><button class="btn r" onclick="resetAll()">Reset all</button></div>
+ <div class="wrap"><table><tr><th>Photo</th><th>ID</th><th>Name</th><th>Role</th><th>Base</th><th>Status</th><th></th></tr>
+ ${S.players.map(p=>`<tr><td>${imgTag(p.photo,36)} <label class="btn o" style="padding:2px 6px;font-size:12px">${p.photo?'Change':'Add photo'}<input type="file" accept="image/*" hidden onchange="upImg(this,'p',${p.id})"></label> <button class="btn r" style="padding:2px 6px;font-size:12px" onclick="delPlayer(${p.id})">Remove</button></td><td>${p.pid}</td><td>${e(p.name)}</td><td><select onchange="setRole(${p.id},this.value)" aria-label="Role for ${e(p.name)}">${ROLES.includes(p.role)?'':`<option selected>${e(p.role)}</option>`}${roleOpts(p.role)}</select></td><td>${n(p.base)}</td><td><span class="pill ${p.status}">${p.status}</span></td><td>${p.status=='unsold'?`<button class="btn o" style="padding:2px 8px;font-size:12px" onclick="returnOne(${p.id})">Return to pool</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="mu">No players yet. Paste a list above.</td></tr>'}</table></div></div></div>`}
+
+function vAuction(){
+ const p=cur(),pend=S.players.filter(x=>x.status=='pending').length,un=S.players.filter(x=>x.status=='unsold').length;
+ let h=`<div class="row" style="margin-bottom:8px"><button class="btn o" onclick="openDisp()">Open display screen</button><button class="btn ${S.showPurse?'r':'g'}" onclick="togglePurse()">${S.showPurse?'Hide purses (P)':'Show purses on display (P)'}</button><select onchange="setReveal(this.value)" aria-label="Team reveal"><option value="">Team reveal: off</option>${S.teams.map(t=>`<option value="${t.id}" ${S.reveal==t.id?'selected':''}>Show ${e(t.name)}</option>`).join('')}</select></div><div class="row" style="margin-bottom:8px"><b>Team pages:</b>${S.teams.map(t=>`<button class="btn ${S.tpage==t.id?'r':'o'}" onclick="setPage(${t.id})">${S.tpage==t.id?'Close ':''}${e(t.name)}</button>`).join('')}<span class="mu">Drag it to the projector and press F11. Or open this page link with #display added at the end.</span></div><p class="mu">Round ${S.round} · ${pend} waiting · ${S.players.filter(x=>x.status=='sold').length} sold · ${un} unsold</p>`;
+ if(!p){
+  h+=`<div class="card stage"><div class="pname">${pend?'Ready for the next player':un?'Pool finished':'Add players in Setup'}</div>
+  <div class="row" style="justify-content:center">${pend?`<button class="btn" onclick="drawNext()">Bring next player</button>
+  <div style="flex-basis:100%;max-width:460px;margin:8px auto 0;text-align:left"><input id="ps" type="search" placeholder="Search player by name, ID or role (Enter picks the first match)" aria-label="Search players" style="width:100%;margin-bottom:6px" oninput="$('#psr').innerHTML=psHtml(this.value)" onkeydown="psKey(event,this)"><div id="psr" style="max-height:260px;overflow-y:auto">${psHtml('')}</div></div>`:''}
+  </div></div>`;
+ }else{
+  const b=S.bid,lead=b?T(b.team).name:'No bids yet';
+  h+=`<div class="card stage">${imgTag(p.photo,90)}<div class="pid">${p.pid} · ${p.role}</div><div class="pname">${e(p.name)}</div>
+  <div class="mu">Base price ${n(p.base)} points</div>
+  <div class="bidnum">${n(b?b.amt:p.base)}</div><div class="who">${e(lead)}</div>
+  <div class="calls">${['','Going once','Going twice','Final call'][S.calls]}</div>
+  <div class="row" style="justify-content:center;margin-top:8px">
+  <label>Bid amount <input id="amt" type="number" step="${p&&minBid()>=S.cfg.slab?S.cfg.inc2:S.cfg.inc}" value="${minBid()}" style="width:120px"></label>
+  <button class="btn o" onclick="call()" ${b&&S.calls<3?'':'disabled'}>Call (${S.calls}/3)</button>
+  <button class="btn g" onclick="sell()" ${b&&S.calls==3?'':'disabled'}>SOLD</button>
+  <button class="btn r" onclick="unsold()" ${b?'disabled':''}>UNSOLD</button></div></div>`}
+ h+=`<div class="msg" role="alert">${e(S.msg)}</div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">`;
+ S.teams.forEach(t=>{const r=squad(t.id),lead=S.bid&&S.bid.team==t.id;
+  const err=p?check(t.id,Math.max(minBid(),+($('#amt')?.value)||0)):'';
+  h+=`<div class="tb ${lead?'lead':''}"><b>${imgTag(t.logo,24)} ${e(t.name)}</b><div class="m">Purse left</div><div style="font:800 20px Georgia">${n(left(t.id))}</div>
+  <div class="m">Squad ${r}/${S.cfg.max} (min ${S.cfg.min}) · Spent ${n(spent(t.id))}${keep(t.id)?' · Captain/icons '+n(keep(t.id)):''}</div>
+  <button class="btn" onclick="bid(${t.id})" ${p?'':'disabled'} title="${e(err||'')}">Bid ${p?n(minBid()):''}</button></div>`});
+ return h+`</div>${p&&S.bid?'<p><button class="btn o" onclick="undoBid()">Undo last bid</button></p>':''}${unsoldBox()}`}
+
+function vTeams(){
+ return `<div class="row" style="margin-bottom:10px"><button class="btn" onclick="teamsCsv()">Download teams summary (CSV)</button><button class="btn g" onclick="teamsDocx()">Download teams summary (Word)</button><button class="btn o" onclick="csv()">Download all players report (CSV)</button></div><div class="grid">`+S.teams.map(t=>{const ps=sold(t.id),r=squad(t.id);
+ const warn=r<S.cfg.min?`Needs ${S.cfg.min-r} more`:'Minimum met';
+ return `<div class="card"><h2>${e(t.name)}</h2><div class="mu">${e(t.owners)}${t.manager?' · Mgr: '+e(t.manager):''}${t.captain?' · Capt: '+e(t.captain):''}</div>
+ <p><b>Purse left: ${n(left(t.id))}</b> of ${n(S.cfg.purse)}<br>Captain + icon players: ${n(keep(t.id))} · Auction spend: ${n(spent(t.id))}<br>Squad ${r}/${S.cfg.max} (${fixedN(t.id)} captain/icons + ${ps.length} auctioned) · ${warn}</p>
+ <p class="row"><button class="btn" onclick="teamsCsv(${t.id})">Download CSV</button><button class="btn g" onclick="teamsDocx(${t.id})">Download Word</button></p>
+ <div class="wrap"><table>${fixedList(t).map(q=>`<tr><td><b>${q.tag}</b></td><td>${e(q.name)}</td><td></td><td>${n(q.pts||0)}</td></tr>`).join('')}${ps.map(p=>`<tr><td>${p.pid}</td><td>${e(p.name)}</td><td>${p.role}</td><td>${n(p.price)}</td></tr>`).join('')||(fixedN(t.id)?'':'<tr><td class="mu">No players yet</td></tr>')}</table></div></div>`}).join('')+`</div>`}
+
+function vLedger(){
+ return `<div class="card"><div class="row"><h2 style="flex:1">Auction ledger</h2><button class="btn o" onclick="csv()">Download results CSV</button></div>
+ <div class="wrap"><table><tr><th>Time</th><th>Status</th><th>ID</th><th>Player</th><th>Team</th><th>Price</th><th>Round</th><th>Note</th><th></th></tr>
+ ${S.log.map((l,i)=>`<tr><td>${l.t}</td><td><span class="pill ${l.type=='SOLD'?'sold':l.type=='UNSOLD'?'unsold':''}">${l.type}</span></td><td>${l.pid}</td><td>${e(l.name)}</td><td>${e(l.team)}</td><td>${l.price?n(l.price):''}</td><td>${l.round}</td><td>${e(l.note)}</td><td>${l.type=='SOLD'&&P2(l)?`<button class="btn o" onclick="undoSale(${i})">Reverse</button>`:l.type=='UNSOLD'&&S.players.some(p=>p.pid==l.pid&&p.status=='unsold')?`<button class="btn o" onclick="returnOne(${S.players.find(p=>p.pid==l.pid).id})">Return to pool</button>`:''}</td></tr>`).reverse().join('')||'<tr><td colspan="9" class="mu">Sales will appear here.</td></tr>'}</table></div></div>`}
+const P2=l=>S.players.some(p=>p.pid==l.pid&&p.status=='sold'&&p.price==l.price);
+
+function render(){
+ brand();
+ if(isD()){$('#gatebar').hidden=true;document.body.className='disp';$('header').style.display='none';$('#nav').style.display='none';$('#m').style.padding='0';$('#m').style.maxWidth='none';const K=[S.tpage,S.reveal,S.showPurse,S.cur,S.cur?'':(S.last&&S.last.pid+S.last.type)].join('|');const nw=K!==window.__K;window.__K=K;$('#m').className=nw?'enter':'';$('#m').innerHTML=vDisplay();if(nw)scrollTo(0,0);if(nw&&!S.cur&&!S.tpage&&!S.reveal&&!S.showPurse&&S.last&&S.last.type=='SOLD')confetti();return}
+ document.body.className='';$('header').style.display='';$('#nav').style.display='';$('#m').style.padding='';$('#m').style.maxWidth='';
+ const tabs=[['setup','Setup'],['auction','Live auction'],['teams','Teams'],['ledger','Ledger']];if(FB.admin)tabs.push(['users','Users']);
+ $('#nav').innerHTML=tabs.map(([k,l])=>`<button class="${S.tab==k?'on':''}" onclick="tab('${k}')">${l}</button>`).join('');
+ $('#m').innerHTML=({setup:vSetup,auction:vAuction,teams:vTeams,ledger:vLedger,users:vUsers}[S.tab]||vSetup)();
+ const a=$('#amt');if(a)a.oninput=()=>{};gate()}
+$('#th').onclick=()=>{const r=document.documentElement,d=r.dataset.theme=='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);r.dataset.theme=d?'light':'dark'};
+addEventListener('keydown',ev=>{if(isD()||ev.ctrlKey||ev.metaKey||ev.altKey)return;if(/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName))return;if(ev.key=='p'||ev.key=='P')togglePurse()});
+addEventListener('hashchange',render);
+$('#lgGo').onclick=()=>{$('#lgm').textContent='';FB.signIn().catch(x=>{$('#lgm').textContent=(x&&x.code=='auth/popup-closed-by-user')?'Sign-in window was closed.':'Sign-in failed: '+((x&&x.message)||x)})};
+$('#lgSave').onclick=async()=>{const v=$('#lgu').value.trim().toLowerCase();if(!/^[a-z0-9_.-]{3,24}$/.test(v)){$('#lgm').textContent='Use 3–24 letters, numbers, . _ or -';return}try{await FB.setUsername(v)}catch(x){$('#lgm').textContent=x.message||'Could not save username.'}};
+$('#lgOut').onclick=()=>FB.signOut();
+$('#authbtn').onclick=()=>{if(FB.local)return;if(FB.user)FB.signOut();else openLogin()};
+let LAST='';setInterval(()=>{if(!isD())return;try{const v=localStorage.getItem(KEY);if(v&&v!==LAST){LAST=v;S=JSON.parse(v);render()}}catch(x){}},600);
+render();
+</script>
+</body>
+</html>
